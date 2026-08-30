@@ -147,7 +147,7 @@ Period nav        ‹ › เปลี่ยนช่วงเวลาได้
                   (ใช้ปุ่มลูกศรแทน swipe จริงเพื่อความเร็ว)
 Donut toggle      ⇄ สลับ expense/income breakdown ได้ + ‹ › cycle โฟกัสรายหมวดกลางวงกลม
                   (Recurring card มี toggle เดียวกัน)
-Splash + icon     หน้า splash สั้นๆ (~900ms) ตอนเปิด + app icon (icon.svg/icon-180.png/icon-512.png
+Splash + icon     หน้า splash สั้นๆ (~900ms) ตอนเปิด + app icon (icon-32/180/192/512.png + maskable
                   + manifest.json) ให้ "Add to Home Screen" ได้ไอคอนจริงไม่ใช่ screenshot
 Micro-interaction bar/donut entrance animation, number count-up, FAB press bounce, chip select
                   bounce, success checkmark burst ตอน save, budget card stagger-in
