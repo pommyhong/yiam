@@ -411,9 +411,6 @@ nav button.on{background:rgba(255,255,255,.22); color:#fff; font-weight:700; box
   cursor:pointer; font-family:inherit}
 .login-submit{background:var(--accent); color:#fff}
 .login-signup{background:var(--card2); color:var(--text)}
-.test-btn{width:220px; background:transparent; color:var(--dim); border:1.5px dashed var(--card2);
-  padding:11px; border-radius:99px; font-size:11.5px; cursor:pointer; font-family:inherit; margin-top:2px}
-.test-btn:active{background:var(--card2)}
 
 /* toast */
 #toast{position:absolute; left:50%; bottom:110px; transform:translate(-50%,20px); opacity:0;
@@ -448,7 +445,6 @@ nav button.on{background:rgba(255,255,255,.22); color:#fff; font-weight:700; box
       <button class="login-signup" id="login-signup">สร้างบัญชีใหม่</button>
     </div>
   </div>
-  <button class="test-btn" id="test-signin">เข้าทดสอบเลย (ไม่ต้องรหัสผ่าน) — สำหรับ test เท่านั้น</button>
   <p class="login-err" id="login-err"></p>
 </div>
 <div id="phone">
@@ -716,7 +712,7 @@ nav button.on{background:rgba(255,255,255,.22); color:#fff; font-weight:700; box
 /* ============ firebase ============ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously }
+  signInWithEmailAndPassword, createUserWithEmailAndPassword }
   from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, onSnapshot, enableIndexedDbPersistence }
   from "https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js";
@@ -734,7 +730,7 @@ const auth=getAuth(fbApp);
 const dbFS=getFirestore(fbApp);
 const googleProvider=new GoogleAuthProvider();
 enableIndexedDbPersistence(dbFS).catch(()=>{});
-let currentUid=null, unsubData=null, pendingTestName=null;
+let currentUid=null, unsubData=null;
 
 /* ============ data ============ */
 const CATS={
@@ -781,6 +777,8 @@ const mn=i=>(settings.lang==='en'?TH_M_EN:TH_M_TH)[i];
 const thDate=s=>{const[y,m,d]=s.split('-').map(Number);return`${d} ${mn(m-1)} ${y}`};
 const dayLabel=s=>s===today?t('today'):(s===iso(new Date(Date.now()-864e5))?t('yesterday'):thDate(s));
 const $=s=>document.querySelector(s);
+// ข้อความที่คนพิมพ์เอง (โน้ต · ชื่องบ) ต้องผ่านตัวนี้ก่อนลง innerHTML — ไม่งั้นโค้ดในข้อความจะรันได้
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ============ i18n ============ */
 const I18N={
@@ -952,7 +950,7 @@ function renderRecurring(){
   el.innerHTML=recs.map(t=>{
     const c=cat(t.type,t.cat);
     return `<div class="rec-item"><div class="cico" style="width:32px;height:32px;font-size:14px;background:color-mix(in srgb,${c.c} 22%,transparent)">${c.i}</div>
-      <div class="mid">${c.n}<div class="sub">${t.note||thDate(t.date)}</div></div>
+      <div class="mid">${c.n}<div class="sub">${esc(t.note)||thDate(t.date)}</div></div>
       <div class="val ${t.type==='income'?'pos':''}">${t.type==='income'?'+':'−'}${fmt(t.amount)}</div></div>`;
   }).join('');
 }
@@ -1045,7 +1043,7 @@ function renderHistory(){
       const c=cat(t.type,t.cat);
       const row=document.createElement('div'); row.className='tx';
       row.innerHTML=`<div class="cico" style="background:color-mix(in srgb,${c.c} 22%,transparent)">${c.i}</div>
-        <div class="mid"><div class="nm">${c.n}</div>${t.note?`<div class="nt">${t.note}</div>`:''}</div>
+        <div class="mid"><div class="nm">${c.n}</div>${t.note?`<div class="nt">${esc(t.note)}</div>`:''}</div>
         <div class="val ${t.type==='income'?'pos':''}">${t.type==='income'?'+':'−'}${fmt(t.amount)}</div>`;
       row.onclick=()=>openDetail(t.id);
       grp.appendChild(row);
@@ -1247,7 +1245,7 @@ function renderBudgets(){
       <div class="bcard">
         <div class="bhead">
           <div class="bico" style="background:color-mix(in srgb,${c0?c0.c:'var(--gray)'} 22%,transparent)">${c0?c0.i:'🎯'}</div>
-          <div class="bn">${b.name}</div>
+          <div class="bn">${esc(b.name)}</div>
           <div class="bpct ${state}">${pct}% ใช้ไป</div>
         </div>
         <div class="btrack"><div class="fill ${state}" style="width:0%" data-w="${Math.min(pct,100)}"></div></div>
@@ -1425,11 +1423,6 @@ $('#login-signup').onclick=()=>{
   if(pass.length<6){loginErr({message:'รหัสผ่านต้อง 6 ตัวขึ้นไป'});return}
   createUserWithEmailAndPassword(auth,email,pass).catch(loginErr);
 };
-$('#test-signin').onclick=()=>{
-  $('#login-err').style.display='none';
-  pendingTestName=$('#login-email').value.trim()||'Tester';
-  signInAnonymously(auth).catch(loginErr);
-};
 
 /* ============ quick-add (from iOS Shortcut deep link) ============ */
 let quickAddHandled=false;
@@ -1441,12 +1434,11 @@ function handleQuickAdd(){
   const amt=parseFloat(params.get('amount'));
   const note=params.get('note')||'';
   history.replaceState(null,'',location.pathname);
-  if(amt>0){
-    txs.push({id:Date.now(),type,amount:amt,cat:CATS[type][0].id,note,date:today,pay:'cash',recurring:false});
-    save(); renderAll(); burstSuccess(); showToast(t('saved'));
-  }else{
-    openAdd(type,null);
-  }
+  // ลิงก์แค่กรอกให้ ไม่บันทึกเอง — ใครก็ส่งลิงก์แบบนี้มาได้ คนกดยืนยันต้องเป็นเจ้าของบัญชี
+  openAdd(type,null);
+  if(amt>0&&amt<1e9)amtStr=String(Math.round(amt*100)/100).slice(0,9);
+  $('#note').value=note.slice(0,60);
+  paintAmt();
 }
 
 onAuthStateChanged(auth,user=>{
@@ -1459,11 +1451,6 @@ onAuthStateChanged(auth,user=>{
       txs=d.transactions||[];
       budgets=d.budgets||[];
       settings={name:user.displayName||'เพื่อน',color:AVATAR_COLORS[0],lang:'th',...(d.settings||{})};
-      if(pendingTestName&&!d.settings){
-        settings.name=pendingTestName;
-        saveSettings();
-      }
-      pendingTestName=null;
       paintAvatars();
       applyLang();
       $('#splash').classList.add('hide');
